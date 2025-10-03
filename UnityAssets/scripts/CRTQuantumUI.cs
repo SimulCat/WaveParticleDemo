@@ -1,29 +1,32 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
-namespace WaveParticleSim
+namespace QuantumScatter
 {
     public class CRTQuantumUI : MonoBehaviour
     {
+        private enum PlayState
+        {
+            Off = 0,
+            Playing = 1,
+            Paused = 2
+        }
         [Header("Simulation Components")]
         [SerializeField, Tooltip("CRT to generate probability density")]
         private CustomRenderTexture probabilityCRT;
         [SerializeField, Tooltip("Simulation Panel Dimensions")]
-        private Vector2 simSize = new Vector2(2.56f, 1.6f);
+        private Vector3 simSize = new Vector3(2.56f, 1.6f,1f);
         [SerializeField]
         private bool showProbability = true;
         [SerializeField]
         private float probVisPercent = 45f;
         [SerializeField]
         Vector2Int simPixels = new Vector2Int(1024, 640);
-
-        [SerializeField]
-        private string texName = "_MomentumMap";
-        [SerializeField]
-        MeshRenderer particleMeshRend = null;
-        [SerializeField]
-        private float visibility = 1;
+        [SerializeField] private string texName = "_MomentumMap";
+        [SerializeField] private MeshRenderer particleMeshRend = null;
+        [SerializeField] private SlitFrame particleFrame = null;
+        [SerializeField] private SlitFrame probabilityFrame = null;
+        [SerializeField] private float visibility = 1;
 
 
         [Header("Scattering Configuration")]
@@ -50,6 +53,7 @@ namespace WaveParticleSim
 
         [SerializeField, Range(1, 10)]
         private float simScale;
+
         [SerializeField]
         public Color displayColor = Color.cyan;
         [SerializeField]
@@ -57,7 +61,7 @@ namespace WaveParticleSim
         [SerializeField]
         private float minParticleP = 1;
 
-        private float Visibility
+        public float Visibility
         {
             get => visibility;
             set
@@ -93,21 +97,28 @@ namespace WaveParticleSim
                     matParticleFlow.SetFloat("_MinParticleP", minParticleP);
             }
         }
+
         [SerializeField]
         private float particleP = 1;
 
         [Header("UI Elements")]
-        [SerializeField] Toggle togPlay;
-        [SerializeField] Toggle togPause;
-        [SerializeField] Toggle togShowHide;
-        [SerializeField] Toggle togProbability;
-        [SerializeField] Toggle togPulseParticles;
-        [SerializeField] Slider probVizSlider;
-        [SerializeField] TextMeshProUGUI probVizValue;
-        [SerializeField] Slider pulseWidthSlider;
-        [SerializeField] TextMeshProUGUI pulseWidthValue;
-        [SerializeField] Slider speedRangeSlider;
-        [SerializeField] TextMeshProUGUI SpeedRangeValue;
+        [SerializeField] SyncedToggleGroup syncedPlayPause = null;
+        [SerializeField, Tooltip("Particle demo state")] PlayState particlePlayState = PlayState.Playing;
+        private PlayState ParticlePlayState
+        {
+            get => particlePlayState;
+            set
+            {
+                particlePlayState = value;
+                setParticlePlay(particlePlayState);
+            }
+        }
+        [SerializeField] SyncedToggle togPulseParticles;
+        [SerializeField] SyncedToggle togProbability;
+
+        [SerializeField] SyncedSlider probVizSlider;
+        [SerializeField] SyncedSlider pulseWidthSlider;
+        [SerializeField] SyncedSlider speedRangeSlider;
 
         //[Header("For tracking in Editor")]
         //[SerializeField, Tooltip("Shown for editor reference, loaded at Start")]
@@ -132,6 +143,8 @@ namespace WaveParticleSim
                 return;
             prevVisibility = targetViz;
             matProbabilitySim.SetFloat("_Brightness", targetViz);
+            if (probabilityFrame != null)
+                probabilityFrame.IsVisible = showProbability;
             crtUpdateRequired = true;
         }
 
@@ -152,10 +165,8 @@ namespace WaveParticleSim
             {
                 bool chg = showProbability != value;
                 showProbability = value;
-                if (togProbability != null && togProbability.isOn != showProbability)
-                    togProbability.SetIsOnWithoutNotify(showProbability);
                 if (probVizSlider != null)
-                    probVizSlider.interactable = showProbability;
+                    probVizSlider.Interactable = showProbability;
                 if (chg)
                     reviewProbVisibility();
             }
@@ -170,6 +181,8 @@ namespace WaveParticleSim
                 pulseParticles = value;
                 if (togPulseParticles != null && togPulseParticles.isOn != value)
                     togPulseParticles.SetIsOnWithoutNotify(pulseParticles);
+                if (pulseWidthSlider != null)
+                    pulseWidthSlider.Interactable = pulseParticles;
                 if (chg)
                     reviewPulse();
             }
@@ -181,47 +194,8 @@ namespace WaveParticleSim
             set
             {
                 //Debug.Log("ProbvizPct :"+ value);
-                if (probVizSlider != null && probVizSlider.value != value)
-                    probVizSlider.SetValueWithoutNotify(value);
-                if (probVizValue != null)
-                    probVizValue.text = string.Format("{0}%", Mathf.RoundToInt(value));
                 probVisPercent = value;
                 reviewProbVisibility();
-            }
-        }
-
-
-        /*
-         * Synced Properties
-         */
-        private void updatePlayPauseStop()
-        {
-            switch (particlePlayState)
-            {
-                case 0:
-                    if (togPause != null && !togPause.isOn)
-                        togPause.SetIsOnWithoutNotify(true);
-                    break;
-                case 1:
-                    if (togPlay != null && !togPlay.isOn)
-                        togPlay.SetIsOnWithoutNotify(true);
-                    break;
-                default:
-                    if (togShowHide != null && !togShowHide.isOn)
-                        togShowHide.SetIsOnWithoutNotify(true);
-                    break;
-            }
-        }
-
-        [SerializeField] int particlePlayState = 1;
-        public int ParticlePlayState
-        {
-            get => particlePlayState;
-            set
-            {
-                particlePlayState = value;
-                setParticlePlay(particlePlayState);
-                updatePlayPauseStop();
             }
         }
 
@@ -247,14 +221,15 @@ namespace WaveParticleSim
             shaderPlaying = true;
             //Debug.Log("Init");
         }
-        private void setParticlePlay(int playState)
+        private void setParticlePlay(PlayState playState)
         {
             if (matParticleFlow == null)
                 return;
-            particleMeshRend.enabled = playState >= 0;
+            particleMeshRend.enabled = playState > PlayState.Off;
+            particleFrame.IsVisible = playState > PlayState.Off;
             switch (playState)
             {
-                case 1:
+                case PlayState.Playing:
                     if (!shaderPlaying)
                     {
                         shaderBaseTime += Time.timeSinceLevelLoad - shaderPauseTime;
@@ -264,7 +239,7 @@ namespace WaveParticleSim
                         //Debug.Log("Play");
                     }
                     break;
-                case 0:
+                case PlayState.Paused:
                     if (shaderPlaying)
                     {
                         shaderPauseTime = Time.timeSinceLevelLoad;
@@ -279,8 +254,7 @@ namespace WaveParticleSim
             }
         }
 
-
-        private float GratingOffset
+        public float GratingOffset
         {
             get => gratingOffset;
             set
@@ -290,7 +264,15 @@ namespace WaveParticleSim
                 if (matProbabilitySim != null)
                     matProbabilitySim.SetFloat("_GratingOffset", gratingOffset * simPixelScale);
                 if (matParticleFlow != null)
+                {
                     matParticleFlow.SetFloat("_GratingOffset", gratingOffset);
+                    Vector4 wallLimits = new Vector4(simSize.x, simSize.y/2f, simSize.z/2f, 0f); 
+                    matParticleFlow.SetVector("_WallLimits", wallLimits);
+                }
+                if (particleFrame != null)
+                    particleFrame.SlitOffset = gratingOffset;
+                if (probabilityFrame != null)
+                    probabilityFrame.SlitOffset = gratingOffset;
             }
         }
 
@@ -330,9 +312,13 @@ namespace WaveParticleSim
                 }
                 slitCount = value;
                 if (matProbabilitySim != null)
-                    matProbabilitySim.SetFloat("_SlitCount", 1f * slitCount);
+                    matProbabilitySim.SetInteger("_SlitCount", slitCount);
                 if (matParticleFlow != null)
-                    matParticleFlow.SetFloat("_SlitCount", 1f * slitCount);
+                    matParticleFlow.SetInteger("_SlitCount", slitCount);
+                if (particleFrame != null)
+                    particleFrame.SlitCount = slitCount;
+                if (probabilityFrame != null)
+                    probabilityFrame.SlitCount = slitCount;
                 UpdatebeamWidth();
             }
         }
@@ -351,6 +337,10 @@ namespace WaveParticleSim
                     matProbabilitySim.SetFloat("_SlitWidth", slitWidth * simPixelScale);
                 if (matParticleFlow != null)
                     matParticleFlow.SetFloat("_SlitWidth", slitWidth);
+                if(particleFrame != null)
+                    particleFrame.SlitWidth = slitWidth;
+                if (probabilityFrame != null)
+                    probabilityFrame.SlitWidth = slitWidth;
                 UpdatebeamWidth();
             }
         }
@@ -362,10 +352,6 @@ namespace WaveParticleSim
             {
                 value = Mathf.Clamp(value, 0.1f, 2f);
                 bool chg = value != pulseWidth;
-                if (pulseWidthSlider != null && pulseWidthSlider.value != value)
-                    pulseWidthSlider.SetValueWithoutNotify(value);
-                if (pulseWidthValue != null)
-                    pulseWidthValue.text = string.Format("{0:0.0}s", value);
                 pulseWidth = value;
                 if (chg)
                     reviewPulse();
@@ -378,10 +364,6 @@ namespace WaveParticleSim
             set
             {
                 speedRange = Mathf.Clamp(value, 0, 50);
-                if (speedRangeSlider != null && speedRangeSlider.value != speedRange)
-                    speedRangeSlider.SetValueWithoutNotify(value);
-                if (SpeedRangeValue != null)
-                    SpeedRangeValue.text = string.Format("{0}%", Mathf.RoundToInt(speedRange));
                 if (matParticleFlow != null)
                     matParticleFlow.SetFloat("_SpeedRange", value / 100f);
             }
@@ -402,9 +384,21 @@ namespace WaveParticleSim
                     matProbabilitySim.SetFloat("_SlitPitch", slitPitch * simPixelScale);
                 if (matParticleFlow != null)
                     matParticleFlow.SetFloat("_SlitPitch", slitPitch);
+                if (particleFrame != null)
+                    particleFrame.SlitPitch = slitPitch;
+                if (probabilityFrame != null)
+                    probabilityFrame.SlitPitch = slitPitch;
                 UpdatebeamWidth();
             }
         }
+
+        private void SetColour()
+        {
+            float frac = Mathf.InverseLerp(minParticleP, maxParticleP, particleP);
+            Color dColour = QM.momentumColour(frac);
+            DisplayColor = dColour;
+        }
+
 
         public float ParticleP
         {
@@ -418,8 +412,10 @@ namespace WaveParticleSim
                     matProbabilitySim.SetFloat("_ParticleP", particleP);
                 if (matParticleFlow != null)
                     matParticleFlow.SetFloat("_ParticleP", particleP);
+                SetColour();
             }
         }
+
 
         public Color DisplayColor
         {
@@ -430,8 +426,10 @@ namespace WaveParticleSim
                 displayColor = value;
                 if (matProbabilitySim != null)
                     matProbabilitySim.SetColor("_Color", displayColor);
-                if (matParticleFlow != null)
-                    matParticleFlow.SetColor("_Color", displayColor);
+                if (particleFrame != null)
+                    particleFrame.FrameColour = displayColor;
+                if (probabilityFrame != null)
+                    probabilityFrame.FrameColour = displayColor;
             }
         }
 
@@ -598,44 +596,7 @@ namespace WaveParticleSim
             return true;
         }
 
-        /* UI Stuff
-         * 
-         */
-        // play/pause reset particle events
-        public void simHide()
-        {
-            if (togShowHide != null && togShowHide.isOn && particlePlayState >= 0)
-            {
-                ParticlePlayState = -1;
-            }
-        }
-        public void simPlay()
-        {
-            if (togPlay != null && togPlay.isOn && particlePlayState <= 0)
-            {
-                ParticlePlayState = 1;
-            }
-        }
 
-        public void simPause()
-        {
-            if (togPause != null && togPause.isOn && particlePlayState != 0)
-            {
-                ParticlePlayState = 0;
-            }
-        }
-
-        public void showProb()
-        {
-            if ((togProbability != null) && togProbability.isOn != showProbability)
-                ShowProbability = !showProbability;
-        }
-
-        public void togPulse()
-        {
-            if (togPulseParticles != null && togPulseParticles.isOn != pulseParticles)
-                PulseParticles = !pulseParticles;
-        }
         /*
          * Update and Start
          */
@@ -670,34 +631,78 @@ namespace WaveParticleSim
 
         void Awake()
         {
+            if (syncedPlayPause != null)
+                syncedPlayPause.State =  (int)particlePlayState;
+            if (togProbability !=null)
+                togProbability.isOn = showProbability;
+            if (togPulseParticles != null)
+                togPulseParticles.isOn = pulseParticles;
+            if (probVizSlider != null)
+                probVizSlider.SetValue(probVisPercent);
+            if (speedRangeSlider != null)
+            {
+                speedRangeSlider.ValueSuffix = "%";
+                speedRangeSlider.DisplayScale = 1f;
+                speedRangeSlider.SetLimits(0, 50);
+                speedRangeSlider.SetValue(speedRange);
+                speedRangeSlider.Interactable = true;
+            }
+            if (pulseWidthSlider != null)
+            {
+                pulseWidthSlider.ValueSuffix = "s";
+                pulseWidthSlider.DisplayScale = 1f; // Display in seconds
+                pulseWidthSlider.SetLimits(0.1f, 2f);
+                pulseWidthSlider.SetValue(pulseWidth);
+                pulseWidthSlider.Interactable = pulseParticles;
+            }
+            if (probVizSlider != null)
+            {
+                probVizSlider.ValueSuffix = "%";
+                probVizSlider.DisplayScale = 1f; // Display in percent
+                probVizSlider.SetLimits(2, 100);
+                probVizSlider.SetValue(probVisPercent);
+            }
             simPixelScale = simPixels.y / simSize.y;
             if (probabilityCRT != null)
                 matProbabilitySim = probabilityCRT.material;
             if (!hasMaterialWithProperty(matProbabilitySim, texName))
                 matProbabilitySim = null;
             if (particleMeshRend != null)
-            {
                 matParticleFlow = particleMeshRend.material;
-            }
             if (!hasMaterialWithProperty(matParticleFlow, texName))
                 matParticleFlow = null;
-            if (speedRangeSlider != null)
-            {
-                speedRangeSlider.minValue = 0;
-                speedRangeSlider.maxValue = 50;
-                speedRangeSlider.SetValueWithoutNotify(speedRange);
-            }
-            if (pulseWidthSlider != null)
-            {
-                pulseWidthSlider.minValue = 0.1f;
-                pulseWidthSlider.maxValue = 1.5f;
-                pulseWidthSlider.SetValueWithoutNotify(pulseWidth);
-            }
-            if (probVizSlider != null)
-                probVizSlider.SetValueWithoutNotify(probVisPercent);
         }
         void Start()
         {
+            if (matParticleFlow != null)
+            {
+                if (hasMaterialWithProperty(matParticleFlow, "_ColourMap"))
+                    QM.loadColourMap(512, "_ColourMap", matParticleFlow);
+            }
+            if (syncedPlayPause != null)
+            {
+                syncedPlayPause.OnSelectionChanged.AddListener((int value) => ParticlePlayState = (PlayState)value);
+            }
+            if (togProbability != null)
+            {
+                togProbability.OnValueChanged.AddListener((bool value) => ShowProbability = value);
+            }
+            if (togPulseParticles != null)
+            {
+                togPulseParticles.OnValueChanged.AddListener((bool value) => PulseParticles = value);
+            }
+            if (speedRangeSlider != null)
+            {
+                speedRangeSlider.OnValueChanged.AddListener((float value) => SpeedRange = value);
+            }
+            if (pulseWidthSlider != null)
+            {
+                pulseWidthSlider.OnValueChanged.AddListener((float value) => PulseWidth = value);
+            }
+            if (probVizSlider != null)
+            {
+                probVizSlider.OnValueChanged.AddListener((float value) => ProbVisPercent = value);
+            }
             //Debug.Log("BScatter Start");
             ShowProbability = showProbability;
             SlitCount = slitCount;
@@ -714,6 +719,7 @@ namespace WaveParticleSim
             MaxParticleP = maxParticleP;
             MinParticleP = minParticleP;
             ParticleP = particleP;
+            gratingUpdateRequired = true;
         }
     }
 }

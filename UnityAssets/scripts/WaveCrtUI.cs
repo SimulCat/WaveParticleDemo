@@ -50,11 +50,11 @@ namespace WaveParticleSim
             if (numSources > 1 && slitPitch <= slitWidth)
             {
                 float gratingWidth = (numSources - 1) * slitPitch + slitWidth;
-                matSimControl.SetFloat("_SlitCount", 1f);
+                matSimControl.SetInteger("_SlitCount", 1);
                 matSimControl.SetFloat("_SlitWidth", gratingWidth);
                 return;
             }
-            matSimControl.SetFloat("_SlitCount", numSources);
+            matSimControl.SetInteger("_SlitCount", numSources);
             matSimControl.SetFloat("_SlitWidth", slitWidth);
         }
         public int NumSources

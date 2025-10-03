@@ -1,22 +1,25 @@
-Shader "Universal Render Pipeline/Quantum/Particle Scattering"
+Shader "SimulCat/URP/Quantum 2D Particle Scattering"
 {
     /* This shader is a URP version of the Particle Scattering shader. It is used to render the quantum scattering particles in the scene. 
     */
     Properties
     {
         _BaseMap ("Particle Texture", 2D) = "white" {}
-        _Color("Particle Colour", color) = (1, 1, 1, 1)
         _Visibility("Visibility",Range(0.0,1.0)) = 1.0
-        _MomentumMap("Momentum Map", 2D ) = "black" {}
-        _MapMaxP("Map max momentum", float ) = 1
+        _ColourMap("Colour Map", 2D ) = "black" {}
 
-        _SlitCount("Num Sources",float) = 2
+        _MomentumMap("Momentum Map", 2D ) = "black" {}
+        _MapMaxP("Map Max Momentum", float ) = 1
+
+        _SlitCount("Num Sources",Integer) = 2
         _SlitPitch("Slit Pitch",float) = 0.3
         _SlitWidth("Slit Width", float) = 0.05
         _BeamWidth("Beam Width", float) = 1
         _GratingOffset("Grating X Offset", float) = 0
-
+        _WallLimits("Wall Limits", Vector) = (1,1,1,0)
         _ParticleP("Particle Momentum", float) = 1
+        _MinParticleP("Min Momentum", float) = 1
+        _MaxParticleP("Max Momentum", float) = 1
         _MaxVelocity("MaxVelocity", float) = 5
         _SpeedRange("Speed Range fraction",Range(0.0,0.5)) = 0
         _PulseWidth("Pulse Width",float) = 0
@@ -26,8 +29,8 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
         // x,y,z count of array w= total.
         _ArrayDimension("Array Dimension", Vector) = (128,80,1,10240)
         _MarkerScale ("Marker Scale", Range(0.01,10)) = 1
-        _Scale("Scale Demo",Float) = 1
         _MaxScale("Scale Max",Float) = 5
+        _Scale("Demo Scale",Range(1.0,10.0)) = 1
         // Play Control
         _BaseTime("Base Time Offset", Float)= 0
         _PauseTime("Freeze time",Float) = 0
@@ -37,12 +40,16 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
 
     SubShader
     {
-        Tags {  "Queue"="Transparent" 
+        Tags 
+        {  "Queue"="Transparent" 
                 "RenderType"="Transparent" 
-                "RenderPipeline"="UniversalPipeline"}
+                "RenderPipeline"="UniversalPipeline"
+			"IgnoreProjector"="True"
+			"PreviewType"="Plane"
+		}
+		LOD 200
 
         Blend One One
-        LOD 100
         Cull Off
         Lighting Off
         ZWrite Off
@@ -50,7 +57,6 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
         Pass
         {
             HLSLPROGRAM
-
             #pragma vertex vert
             #pragma fragment frag
 
@@ -79,17 +85,21 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
             SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
-            float4 _Color;
             float _Visibility;
+
+            sampler2D _ColourMap;
 
             sampler2D _MomentumMap;
           
-            float _SlitCount;
+            int _SlitCount;
             float _SlitPitch;
             float _SlitWidth;
             float _BeamWidth;
             float _GratingOffset;
+            float4 _WallLimits;
             float _ParticleP;
+            float _MinParticleP;
+            float _MaxParticleP;
 
             float _MapMaxP;
             float _MaxVelocity;
@@ -117,14 +127,14 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
             CBUFFER_END
             #define M(U) tex2Dlod(_MomentumMap, float4(U))
 
-            float3 sampleMomentum(float incidentP,float rnd01)
+            float3 scatterDirection(float incidentP,float rnd01)
             {
                 float fracMax = incidentP/_MapMaxP;
                 float4 mapMax = M(float4(fracMax,0.5,0,0));
                 float lookUp = mapMax.y*abs(rnd01);
                 float4 sample = M(float4(lookUp,0.5,0,0));
                 float py = sample.z*sign(rnd01);
-                int isValid = py < incidentP;
+                int isValid = abs(py) < incidentP;
                 float sinTheta = clamp(py/incidentP,-1.0,1.0);
                 float cosTheta = cos(asin(sinTheta));
                 return float3(cosTheta,sinTheta,isValid);
@@ -182,18 +192,17 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
                 float maxDiagonalDistance = length(localGridCentre);
                 localGridCentre *= 0.5; // Align centre
 
-                float markerScale =  _MarkerScale/_Scale;
                 // Initialize velocity to average velocity
                 float particleVelocity = _MaxVelocity*(_ParticleP/_MapMaxP);
 
                 // Apply scale to the aperture positions and dimensions
-                int slitCount = max(round(_SlitCount),1);
-                float slitPitchScaled = _SlitPitch/_Scale;
-                float slitWidthScaled = _SlitWidth/_Scale;
-                float gratingWidthScaled = (slitCount-1)*slitPitchScaled + slitWidthScaled;
-                float beamWidth = max (_BeamWidth/_Scale,(gratingWidthScaled + slitWidthScaled));
+                _SlitCount = max(1,_SlitCount);
+                float slitPitch = _SlitPitch/_Scale;
+                float slitWidth = _SlitWidth/_Scale;
+                float gratingWidth = (_SlitCount-1)*slitPitch + slitWidth;
+                float beamWidth = max (_BeamWidth/_Scale,(gratingWidth + slitWidth));
                 // Set slitCenter to left-most position
-                float leftSlitCenter = -(slitCount - 1)*slitPitchScaled*0.5;
+                float leftSlitCenter = -(_SlitCount - 1)*slitPitch*0.5;
 
 
                 // Hash the triangle ID to randomize simulation based on vertex ID
@@ -207,14 +216,14 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
                 float speedHash = RandomRange(2.0,idHash >> 3)-1.0;
 
                 // 'Randomly' assign the particle to an aperture
-                int nSlit = (idHash >> 8) % slitCount;
-                float slitCenter = leftSlitCenter + (nSlit * slitPitchScaled);
-                float leftEdge = leftSlitCenter - slitWidthScaled*0.5;
+                int nSlit = (idHash >> 8) % _SlitCount;
+                float slitCenter = leftSlitCenter + (nSlit * slitPitch);
+                float leftEdge = leftSlitCenter - slitWidth*0.5;
 
-                float startPosY =  (_GratingOffset > 0.00001) ? (beamWidth * startHash) : slitCenter + (startHash * slitWidthScaled);
-                float normPos = frac((startPosY-leftEdge)/slitPitchScaled)*slitPitchScaled;
+                float startPosY =  (_GratingOffset > 0.00001) ? (beamWidth * startHash) : slitCenter + (startHash * slitWidth);
+                float normPos = frac((startPosY-leftEdge)/slitPitch)*slitPitch;
                 // check if particle y pos is valid;
-                bool validPosY = (startPosY >= leftEdge) && (startPosY <= (-leftEdge)) && (normPos <= slitWidthScaled);
+                bool validPosY = (startPosY >= leftEdge) && (startPosY <= (-leftEdge)) && (normPos <= slitWidth);
 
                 // Now particle scattering and position
                 int hasPulse = (int)(_PulseWidth > 0);
@@ -237,7 +246,9 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
                 // Calculate the particle position based on the time and velocity
                 float2 startPos = float2(preGratingDist-(localGridCentre.x),startPosY);
                 float momentumHash = RandomRange(2, idHash);
-                float3 sample = sampleMomentum(_ParticleP*voffset,momentumHash-1.0);
+                float particleP = _ParticleP*voffset;
+                float momentumFrac = (particleP - _MinParticleP)/(_MaxParticleP-_MinParticleP);
+                float3 sample = scatterDirection(particleP,momentumHash-1.0);
                 float2 particlePos = startPos + sample.xy*postGratingDist;
                 validPosY = validPosY || (trackDistance <= gratingDistance);
                 int  posIsInside = (int)(validPosY)*floor(sample.z)*int((abs(particlePos.x) < localGridCentre.x) && (abs(particlePos.y) <= localGridCentre.y));
@@ -249,7 +260,7 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
 
 
                 triCentreInModel = posIsInside * triCentreInModel + (1-posIsInside)*triCentreInMesh; 
-                vertexOffset *= markerScale;                    // Scale the quad corner offset to world, now we billboard
+                vertexOffset *= _MarkerScale/_Scale;                    // Scale the quad corner offset to world, now we billboard
 
                 IN.positionOS.xyz=triCentreInModel+vertexOffset;
 
@@ -267,7 +278,8 @@ Shader "Universal Render Pipeline/Quantum/Particle Scattering"
                 
                 //Standard code
                 //OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
-                OUT.color = float4(_Color.rgb,-.5 + posIsInside * 1.5);
+                float4 colSample = tex2Dlod(_ColourMap,float4(momentumFrac,0.5,0,0));
+                OUT.color = float4(colSample.rgb,-.5 + posIsInside * 1.5);
 
                 OUT.uv = TRANSFORM_TEX(IN.uv,_BaseMap);
                 // Returning the output.

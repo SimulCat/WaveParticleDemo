@@ -2,18 +2,20 @@
 using UnityEngine.UI;
 using TMPro;
 
-namespace WaveParticleSim
+namespace QuantumScatter
 {
     public class DualParticleWaveUI : MonoBehaviour
     {
         [Header("Demo Handlers")]
         [SerializeField]
         CRTQuantumUI particleSim;
-        //[SerializeField]
-        //private UdonBehaviour vectorDrawing;
+        [SerializeField]
+        private VectorDiagram vectorDrawing;
 
         [SerializeField]
         CustomRenderTexture waveCRT;
+        [SerializeField]
+        SlitFrame waveFrame;
         [SerializeField]
         Vector2Int waveCrtSizePx = new Vector2Int(1024, 640);
         [SerializeField]
@@ -41,19 +43,16 @@ namespace WaveParticleSim
 
         [Header("UI Elements")]
         // UI
-        [SerializeField] private Slider pitchSlider;
-        [SerializeField] private TextMeshProUGUI pitchValue;
-
-        [SerializeField] private Slider widthSlider;
-        [SerializeField] private TextMeshProUGUI widthValue;
-        [SerializeField] private Slider momentumSlider;
+        [SerializeField] private SyncedSlider pitchSlider;
+        [SerializeField] private SyncedSlider widthSlider;
+        [SerializeField] private SyncedSlider momentumSlider;
         [SerializeField] private TextMeshProUGUI lblMomentum;
         [SerializeField] private TextMeshProUGUI lblLambda;
-        [SerializeField] private Slider scaleSlider;
-        [SerializeField] private TextMeshProUGUI scaleValue;
+        [SerializeField] private SyncedSlider scaleSlider;
         [SerializeField] private float waveSpeed = 10;
+        [SerializeField] private SyncedIncDec selectSlitNumber;
         [SerializeField] private TextMeshProUGUI lblSlitCount;
-        [Header("Particle Properties")]
+        [Header("Wavelength Range Properties")]
 
         [SerializeField] private float minLambda = 20;
         [SerializeField] private float maxLambda = 100;
@@ -67,7 +66,6 @@ namespace WaveParticleSim
         Material matWaveCRT;
         //[SerializeField]
         private float waveMeshScale = 1; // Scales UI control values for wavelength and grating dimensions to CRT gridpoints units
-
         [SerializeField]
         Color displayColour;
 
@@ -78,10 +76,10 @@ namespace WaveParticleSim
             {
                 displayColour = value;
                 {
-                    if (particleSim != null)
-                        particleSim.DisplayColor = displayColour;
                     if (waveDisplayUI != null)
                         waveDisplayUI.FlowColour = displayColour;
+                    if (waveFrame != null)
+                        waveFrame.FrameColour = displayColour;
                 }
             }
         }
@@ -101,19 +99,10 @@ namespace WaveParticleSim
                 matWaveCRT.SetFloat("_Lambda", lambda * waveMeshScale);
                 crtUpdateRequired = true;
             }
-            //if (vectorDrawing != null)
-            //    vectorDrawing.SetProgramVariable<float>("lambda", lambda);
+            if (vectorDrawing != null)
+                vectorDrawing.Lambda = lambda;
             if (waveDisplayUI != null)
                 waveDisplayUI.Frequency = waveSpeed / lambda;
-        }
-
-        public void incSlits()
-        {
-            SlitCount = slitCount + 1;
-        }
-        public void decSlits()
-        {
-            SlitCount = slitCount - 1;
         }
 
         private void initSimulations()
@@ -127,7 +116,7 @@ namespace WaveParticleSim
             }
             if (matWaveCRT != null)
             {
-                matWaveCRT.SetFloat("_SlitCount", slitCount);
+                matWaveCRT.SetInteger("_SlitCount", slitCount);
                 matWaveCRT.SetFloat("_SlitWidth", slitWidth * waveMeshScale);
                 matWaveCRT.SetFloat("_SlitPitch", slitPitch * waveMeshScale);
                 matWaveCRT.SetFloat("_Scale", simScale);
@@ -149,12 +138,12 @@ namespace WaveParticleSim
                 slitCount = value;
                 if (lblSlitCount != null)
                     lblSlitCount.text = value.ToString();
-                //if (vectorDrawing != null)
-                //    vectorDrawing.SetProgramVariable<int>("slitCount", slitCount);
+                if (vectorDrawing != null)
+                    vectorDrawing.SlitCount= slitCount;
                 if (particleSim != null)
                     particleSim.SlitCount = slitCount;
                 if (matWaveCRT != null)
-                    matWaveCRT.SetFloat("_SlitCount", slitCount);
+                    matWaveCRT.SetInteger("_SlitCount", slitCount);
             }
         }
 
@@ -165,13 +154,8 @@ namespace WaveParticleSim
             {
                 crtUpdateRequired |= value != slitWidth;
                 slitWidth = value;
-                //if (vectorDrawing != null)
-                //    vectorDrawing.SetProgramVariable<float>("slitWidth", slitWidth);
-                if (widthSlider != null && widthSlider.value != slitWidth)
-                    widthSlider.SetValueWithoutNotify(slitWidth);
-                if (widthValue != null)
-                    widthValue.text = slitWidth < 10 ? string.Format("{0:0.0}mm", slitWidth) : string.Format("{0}mm", Mathf.RoundToInt(slitWidth));
-                widthValue.text = string.Format("{0:0.0}mm", slitWidth);
+                if (vectorDrawing != null)
+                    vectorDrawing.SlitWidth= slitWidth;
                 if (particleSim != null)
                     particleSim.SlitWidth = slitWidth * mmToMetres;
                 if (matWaveCRT != null)
@@ -186,12 +170,8 @@ namespace WaveParticleSim
             {
                 crtUpdateRequired |= value != slitPitch;
                 slitPitch = value;
-                if (pitchSlider != null && pitchSlider.value != slitPitch)
-                    pitchSlider.SetValueWithoutNotify(slitPitch);
-                if (pitchValue != null)
-                    pitchValue.text = slitPitch < 10 ? string.Format("{0:0.0}mm", slitPitch) : string.Format("{0}mm", Mathf.RoundToInt(slitPitch));
-                //if (vectorDrawing != null)
-                // vectorDrawing.SetProgramVariable<float>("slitPitch", slitPitch);
+                if (vectorDrawing != null)
+                    vectorDrawing.SlitPitch= slitPitch;
                 if (particleSim != null)
                     particleSim.SlitPitch = slitPitch * mmToMetres;
                 if (matWaveCRT != null)
@@ -206,10 +186,6 @@ namespace WaveParticleSim
             {
                 crtUpdateRequired |= simScale != value;
                 simScale = value;
-                if (scaleSlider != null && scaleSlider.value != simScale)
-                    scaleSlider.SetValueWithoutNotify(simScale);
-                if (scaleValue != null)
-                    scaleValue.text = string.Format("1:{0:0.0}", simScale);
                 if (particleSim != null)
                     particleSim.SimScale = simScale;
                 if (matWaveCRT != null)
@@ -227,6 +203,9 @@ namespace WaveParticleSim
                     particleSim.MaxParticleP = 1 / (minLambda * mmToMetres);
             }
         }
+
+        // p = 1/lambda * mmToMetres
+
         public float ParticleMomentum
         {
             get => particleMomentum;
@@ -235,9 +214,7 @@ namespace WaveParticleSim
                 particleMomentum = Mathf.Clamp(value, minMaxMomentum.x, minMaxMomentum.y);
                 if (lblMomentum != null)
                     lblMomentum.text = string.Format("p={0:0.0}", particleMomentum);
-                if (momentumSlider != null && momentumSlider.value != particleMomentum)
-                    momentumSlider.SetValueWithoutNotify(particleMomentum);
-                Lambda = 1f/(particleMomentum*mmToMetres);
+                Lambda = 1 / (particleMomentum*mmToMetres); 
 
                 SetColour();
                 if (particleSim != null)
@@ -246,14 +223,13 @@ namespace WaveParticleSim
                 }
             }
         }
-
-
         public float Lambda
         {
             get => lambda;
             set
             {
                 lambda = Mathf.Clamp(value, minLambda, maxLambda);
+                SetColour();
                 updateLambda();
             }
         }
@@ -279,53 +255,83 @@ namespace WaveParticleSim
 
         private void Awake()
         {
+            if (selectSlitNumber != null)
+            {
+                selectSlitNumber.MinValue = 1;
+                selectSlitNumber.MaxValue = MAX_SLITS;
+                selectSlitNumber.Value = slitCount;
+            }
+            if (widthSlider != null)
+            {
+                widthSlider.MinValue = 10;
+                widthSlider.MaxValue = 75;
+                widthSlider.SetValue(slitWidth);
+            }
+            if (pitchSlider != null)
+            {
+                pitchSlider.MinValue = 40;
+                pitchSlider.MaxValue = 300;
+                pitchSlider.SetValue(slitPitch);
+            }
+            if (momentumSlider != null)
+            {
+                minMaxMomentum = new Vector2(1 / (maxLambda * mmToMetres), 1 / (minLambda * mmToMetres));
+                particleMomentum = Mathf.Clamp(1/(lambda*mmToMetres), minMaxMomentum[0], minMaxMomentum[1]);
+                momentumSlider.MinValue = minMaxMomentum[0];
+                momentumSlider.MaxValue = minMaxMomentum[1];
+                momentumSlider.SetValue(particleMomentum);
+            }
+            if (scaleSlider != null)
+            {
+                scaleSlider.MinValue = 1;
+                scaleSlider.MaxValue = 5;
+                scaleSlider.SetValue(simScale);
+            }
+
             if (waveCRT != null)
             {
                 matWaveCRT = waveCRT.material;
                 waveCrtSizePx = new Vector2Int(waveCRT.width, waveCRT.height);
             }
+        }
+
+
+        void Start()
+        {
+
+            if (selectSlitNumber != null)
+            {
+                selectSlitNumber.OnValue.AddListener((int value) => SlitCount = value);
+            }
             if (widthSlider != null)
             {
-                widthSlider.minValue = 10;
-                widthSlider.maxValue = 75;
-                widthSlider.SetValueWithoutNotify(slitWidth);
+                widthSlider.OnValueChanged.AddListener((float value) => SlitWidth = value);
             }
             if (pitchSlider != null)
             {
-                pitchSlider.minValue = 40;
-                pitchSlider.maxValue = 300;
-                pitchSlider.SetValueWithoutNotify(slitPitch);
+                pitchSlider.OnValueChanged.AddListener((float value) => SlitPitch = value);
             }
             if (momentumSlider != null)
             {
-                minMaxMomentum = new Vector2(1 / (maxLambda * mmToMetres), 1 / (minLambda * mmToMetres));
-                particleMomentum = Mathf.Clamp(particleMomentum, minMaxMomentum[0], minMaxMomentum[1]);
-                momentumSlider.minValue = minMaxMomentum[0];
-                momentumSlider.maxValue = minMaxMomentum[1];
-                momentumSlider.SetValueWithoutNotify(particleMomentum);
+                momentumSlider.OnValueChanged.AddListener((float value) => ParticleMomentum = value);
             }
             if (scaleSlider != null)
             {
-                scaleSlider.minValue = 1;
-                scaleSlider.maxValue = 5;
-                scaleSlider.SetValueWithoutNotify(simScale);
+                scaleSlider.OnValueChanged.AddListener((float value) => SimScale = value);
             }
-        }
-        void Start()
-        {
-            if (momentumSlider != null)
-            {
-                momentumSlider.onValueChanged.AddListener((v) => ParticleMomentum = v);
-            }
-            {
-                if (scaleSlider != null)
-                    scaleSlider.onValueChanged.AddListener((v) => SimScale = v);
-            }
+
             waveMeshScale = mmToMetres * waveCrtSizePx.y / (waveCrtDims.y > 0 ? waveCrtDims.y : 1);
+
             initSimulations();
+            if (waveFrame != null)
+            {
+                waveFrame.SimSize = waveCrtDims;
+                waveFrame.FrameColour = displayColour;
+            }
             SlitCount = slitCount;
             SlitWidth = slitWidth;
             SlitPitch = slitPitch;
+            Lambda = lambda;
             ParticleMomentum = particleMomentum;
             SimScale = simScale;
             SetColour();

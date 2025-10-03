@@ -3,13 +3,12 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
     Properties
     {
         _MainTex ("Particle Texture", 2D) = "white" {}
-        _Color("Particle Colour", color) = (1, 1, 1, 1)
         _ColourMap("Colour lookUp", 2D) = "black" {}
         _Visibility("Visibility",Range(0.0,1.0)) = 1.0
         _MomentumMap("Momentum Map", 2D ) = "black" {}
         _MapMaxP("Map max momentum", float ) = 1
 
-        _SlitCount("Num Sources",float) = 2
+        _SlitCount("Num Sources",Integer) = 2
         _SlitPitch("Slit Pitch",float) = 0.3
         _SlitWidth("Slit Width", float) = 0.05
         _BeamWidth("Beam Width", float) = 1
@@ -28,7 +27,6 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
         _ArrayDimension("Array Dimension", Vector) = (128,80,1,10240)
         _MarkerScale ("Marker Scale", Range(0.01,10)) = 1
         _Scale("Scale Demo",Float) = 1
-        _MaxScale("Scale Max",Float) = 5
         // Play Control
         _BaseTime("Base Time Offset", Float)= 0
         _PauseTime("Freeze time",Float) = 0
@@ -80,7 +78,6 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
 
             sampler2D _MainTex;
             float4 _MainTex_ST;
-            float4 _Color;
             float _Visibility;
 
             sampler2D _MomentumMap;
@@ -89,7 +86,7 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
             sampler2D _ColourMap;
             float4 _ColourMap_ST;
 
-            float _SlitCount;
+            int _SlitCount;
             float _SlitPitch;
             float _SlitWidth;
             float _BeamWidth;
@@ -109,23 +106,23 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
             float4 _ArrayDimension;
             float _MarkerScale;
             float _Scale;
-            float _MaxScale;
 
             float _BaseTime;
             float _PauseTime;
             float _Play;
 
-            float3 sampleMomentum(float incidentP,float rnd01)
+            float3 scatterDirection(float incidentP,float rnd01)
             {
                 float fracMax = incidentP/_MapMaxP;
                 float4 mapMax = M(float4(fracMax,0.5,0,0));
                 float lookUp = mapMax.y*abs(rnd01);
                 float4 sample = M(float4(lookUp,0.5,0,0));
-                float py = sample.z*sign(rnd01);
-                int isValid = py < incidentP;
-                float sinTheta = clamp(py/incidentP,-1.0,1.0);
-                float cosTheta = cos(asin(sinTheta));
-                return float3(cosTheta,sinTheta,isValid);
+                float py = sample.z*sign(rnd01)/incidentP;
+                float pySq = py*py;
+                int isValid = pySq < 1.0;
+                pySq = clamp(pySq,0,1);
+                float pFwd = sqrt(1.0 - pySq);
+                return float3(pFwd,py,isValid);
             }
 
             // 2/Pi
@@ -139,12 +136,12 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
                 UNITY_SETUP_INSTANCE_ID(v);
     			UNITY_TRANSFER_INSTANCE_ID(v, o);
 				UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                
-                int slitCount = max(round(_SlitCount),1);
-                float slitPitchScaled = _SlitPitch/_Scale;
-                float slitWidthScaled = _SlitWidth/_Scale;
-                float gratingWidthScaled = (slitCount-1)*slitPitchScaled + slitWidthScaled;
-                float beamWidth = max (_BeamWidth/_Scale,(gratingWidthScaled + slitWidthScaled));
+                _SlitCount = max(1,_SlitCount);
+                float slitPitch = _SlitPitch/_Scale;
+                float slitWidth = _SlitWidth/_Scale;
+                float gratingWidth = (_SlitCount-1)*slitPitch + slitWidth;
+                float beamWidth = max (_BeamWidth/_Scale,(gratingWidth + slitWidth));
+                float gratingDistance = _GratingOffset/_Scale;
 
                 // Get hash of quad ID and also random 0-1;
                 uint idHash = pcg_hash(v.id/3);
@@ -154,21 +151,21 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
                 float hshPlusMinus = (hsh01*2.0)-1.0;
                 
                 // Shift slit centre to a randomly chosen slit number 
-                int nSlit = (idHash >> 8) % slitCount;
+                int nSlit = (idHash >> 8) % _SlitCount;
                 // Set slitCenter to left-most position
-                float leftSlitCenter = -(slitCount - 1)*slitPitchScaled*0.5;
-                float slitCenter = leftSlitCenter + (nSlit * slitPitchScaled);
-                float leftEdge = leftSlitCenter - slitWidthScaled*0.5;
+                float leftSlitCenter = -(_SlitCount - 1)*slitPitch*0.5;
+                float slitCenter = leftSlitCenter + (nSlit * slitPitch);
+                float leftEdge = leftSlitCenter - slitWidth*0.5;
                 // check if gratingmakes sense;
 
                 // Now to pick a start position within theslit
                 float startHash = RandomRange(1.0,idHash ^ 0xAC3FFF)-0.5;
                 float speedHash = RandomRange(2.0,idHash >> 3)-1.0;
-                float startPosY =  (_GratingOffset > 0.00001) ? (beamWidth * startHash) : slitCenter + (startHash * slitWidthScaled);
-                float normPos = frac((startPosY-leftEdge)/slitPitchScaled)*slitPitchScaled;
+                float startPosY =  (_GratingOffset > 0.00001) ? (beamWidth * startHash) : slitCenter + (startHash * slitWidth);
+                float normPos = frac((startPosY-leftEdge)/slitPitch)*slitPitch;
                 // check if particle y pos is valid;
-                bool validPosY = (startPosY >= leftEdge) && (startPosY <= (-leftEdge)) && (normPos <= slitWidthScaled);
-                //(0.0 > (frac((rightEdge - startPosY)/slitPitchScaled)*slitPitchScaled + slitWidthScaled));
+                bool validPosY = (startPosY >= leftEdge) && (startPosY <= (-leftEdge)) && (normPos <= slitWidth);
+                //(0.0 > (frac((rightEdge - startPosY)/slitPitch)*slitPitch + slitWidth));
 
 
                 float3 centerOffset;
@@ -189,12 +186,10 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
                 float3 vertexOffset = centerOffset*_ArraySpacing;
                 float3 triCentreInMesh = v.vertex - vertexOffset;
 
-                float markerScale =  _MarkerScale/_Scale;
-
                 float2 localGridCentre = ((_ArrayDimension.xy - float2(1,1)) * _ArraySpacing.xy);
                 float maxDiagonalDistance = length(localGridCentre);
                 localGridCentre *= 0.5; // Align centre
-                float particleVelocity = _MaxVelocity*(_ParticleP/_MapMaxP);
+                float particleV = _MaxVelocity*(_ParticleP/_MapMaxP)/_Scale;
 
                 // Now particle scattering and position
                 
@@ -203,15 +198,13 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
                 float pulseDuration = hasPulse * _PulseWidth;
                 float pulseMax = hasPulse * _PulseWidthMax;
                 float voffset = 1 + (_SpeedRange * invPi * asin(speedHash));
-                float vScale = particleVelocity/_Scale;
-                float cyclePeriod = (maxDiagonalDistance/vScale) + pulseMax;
+                float cyclePeriod = (maxDiagonalDistance/particleV) + pulseMax;
 
                 // Divide time by period to get fraction of the cycle.
                 float cycles = ((_Play * _Time.y + (1-_Play)*_PauseTime)-_BaseTime)/cyclePeriod;
                 float cycleTime = frac(cycles + continuous*hsh01)*cyclePeriod - pulseMax;
                 float timeOffset =  pulseDuration * invPi * asin(hshPlusMinus);
-                float trackDistance = (cycleTime + timeOffset)*vScale*voffset;
-                float gratingDistance = _GratingOffset/_Scale;
+                float trackDistance = (cycleTime + timeOffset)*particleV*voffset;
                 float postGratingDist = max(0.0,trackDistance-gratingDistance);
                 float preGratingDist = min(gratingDistance,trackDistance);
 
@@ -219,7 +212,7 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
                 float momentumHash = RandomRange(2, idHash);
                 float particleP = _ParticleP*voffset;
                 float momentumFrac = (particleP - _MinParticleP)/(_MaxParticleP-_MinParticleP);
-                float3 sample = sampleMomentum(particleP,momentumHash-1.0);
+                float3 sample = scatterDirection(particleP,momentumHash-1.0);
                 float2 particlePosXY = startPos + sample.xy*postGratingDist;
                 validPosY = validPosY || (trackDistance <= gratingDistance);
                 int  posIsInside = (int)(validPosY)*floor(sample.z)*int((abs(particlePosXY.x) < localGridCentre.x) && (abs(particlePosXY.y) <= localGridCentre.y));
@@ -231,7 +224,7 @@ Shader "SimulCat/Ballistic/Particle Scattering 2D"
 
 
                 triCentreInModel = posIsInside * triCentreInModel + (1-posIsInside)*triCentreInMesh; 
-                vertexOffset *= markerScale;                    // Scale the quad corner offset to world, now we billboard
+                vertexOffset *= _MarkerScale/_Scale;                    // Scale the quad corner offset to world, now we billboard
                 v.vertex.xyz =  triCentreInModel+vertexOffset;
                 // billboard the triangle
                 float4 camModelCentre = float4(triCentreInModel,1.0);

@@ -1153,7 +1153,7 @@ MonoBehaviour:
   isRectangular: 1
   centerArrayOrigin: 1
   pointsAcross: {x: 240, y: 120, z: 1}
-  snapOrigin: 1
+  snapOrigin: 0
   material: {fileID: 2100000, guid: 7bdd3941d97cc4941b0065abb65aa7b1, type: 2}
   arraySpacing: {x: 0, y: 0, z: 0}
   arrayRadius: 0
