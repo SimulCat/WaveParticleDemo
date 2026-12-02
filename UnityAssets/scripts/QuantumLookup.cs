@@ -2,7 +2,7 @@
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class QuantumLookup : MonoBehaviour
     {

@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class CRTQuantumUI : MonoBehaviour
     {
@@ -24,8 +24,8 @@ namespace QuantumScatter
         Vector2Int simPixels = new Vector2Int(1024, 640);
         [SerializeField] private string texName = "_MomentumMap";
         [SerializeField] private MeshRenderer particleMeshRend = null;
-        [SerializeField] private SlitFrame particleFrame = null;
-        [SerializeField] private SlitFrame probabilityFrame = null;
+        //[SerializeField] private SlitFrame particleFrame = null;
+       // [SerializeField] private SlitFrame probabilityFrame = null;
         [SerializeField] private float visibility = 1;
 
 
@@ -143,8 +143,8 @@ namespace QuantumScatter
                 return;
             prevVisibility = targetViz;
             matProbabilitySim.SetFloat("_Brightness", targetViz);
-            if (probabilityFrame != null)
-                probabilityFrame.IsVisible = showProbability;
+          //  if (probabilityFrame != null)
+          //      probabilityFrame.IsVisible = showProbability;
             crtUpdateRequired = true;
         }
 
@@ -269,10 +269,10 @@ namespace QuantumScatter
                     Vector4 wallLimits = new Vector4(simSize.x, simSize.y/2f, simSize.z/2f, 0f); 
                     matParticleFlow.SetVector("_WallLimits", wallLimits);
                 }
-                if (particleFrame != null)
-                    particleFrame.SlitOffset = gratingOffset;
-                if (probabilityFrame != null)
-                    probabilityFrame.SlitOffset = gratingOffset;
+            //    if (particleFrame != null)
+            //        particleFrame.SlitOffset = gratingOffset;
+            //    if (probabilityFrame != null)
+            //        probabilityFrame.SlitOffset = gratingOffset;
             }
         }
 
@@ -315,10 +315,10 @@ namespace QuantumScatter
                     matProbabilitySim.SetInteger("_SlitCount", slitCount);
                 if (matParticleFlow != null)
                     matParticleFlow.SetInteger("_SlitCount", slitCount);
-                if (particleFrame != null)
+             /*   if (particleFrame != null)
                     particleFrame.SlitCount = slitCount;
                 if (probabilityFrame != null)
-                    probabilityFrame.SlitCount = slitCount;
+                    probabilityFrame.SlitCount = slitCount; */
                 UpdatebeamWidth();
             }
         }
@@ -337,10 +337,10 @@ namespace QuantumScatter
                     matProbabilitySim.SetFloat("_SlitWidth", slitWidth * simPixelScale);
                 if (matParticleFlow != null)
                     matParticleFlow.SetFloat("_SlitWidth", slitWidth);
-                if(particleFrame != null)
+             /*   if(particleFrame != null)
                     particleFrame.SlitWidth = slitWidth;
                 if (probabilityFrame != null)
-                    probabilityFrame.SlitWidth = slitWidth;
+                    probabilityFrame.SlitWidth = slitWidth; */
                 UpdatebeamWidth();
             }
         }

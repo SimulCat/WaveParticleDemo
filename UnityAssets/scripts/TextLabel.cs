@@ -1,7 +1,7 @@
 ﻿using TMPro;
 using UnityEngine;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class TextLabel : MonoBehaviour
     {

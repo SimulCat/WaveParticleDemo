@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public static class QM
     {

@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class CRTQuantum3D : MonoBehaviour
     {

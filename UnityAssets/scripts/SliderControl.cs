@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     [RequireComponent(typeof(Slider))]
     public class SliderControl : MonoBehaviour, ISliderInterface

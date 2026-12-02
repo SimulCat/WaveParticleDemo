@@ -3,7 +3,7 @@ using UnityEngine;
 ///  Adapted from Spontaneous Simulations youtube example for a compute shader version of the wave equation
 /// </summary>
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
 
     [RequireComponent(typeof(MeshRenderer))]

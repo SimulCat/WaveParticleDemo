@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class CRTWaveSlitControls : MonoBehaviour
     {

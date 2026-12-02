@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using TMPro;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class WaveDisplayUI : MonoBehaviour
     {

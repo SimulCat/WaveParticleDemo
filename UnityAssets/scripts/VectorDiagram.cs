@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-namespace QuantumScatter {
+namespace WaveParticleSim {
     public class VectorDiagram : MonoBehaviour
     {
         [SerializeField] private Vector2 displayRect = new Vector2(1.95f, 0.95f);

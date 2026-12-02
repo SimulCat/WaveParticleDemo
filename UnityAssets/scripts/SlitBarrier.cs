@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-namespace QuantumScatter
+namespace WaveParticleSim
 {
     public class SlitBarrier : MonoBehaviour
     {
