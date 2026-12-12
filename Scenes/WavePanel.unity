@@ -144,14 +144,14 @@ Light:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 705507993}
   m_Enabled: 1
-  serializedVersion: 11
+  serializedVersion: 12
   m_Type: 1
   m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
   m_Intensity: 1
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
-  m_CookieSize: 10
+  m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
     m_Type: 2
     m_Resolution: -1
@@ -389,11 +389,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a06ac1fda6ea61844a54495996310960, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  movementSpeed: 10
-  fastMovementSpeed: 100
-  freeLookSensitivity: 3
-  zoomSensitivity: 10
-  fastZoomSensitivity: 50
 --- !u!1 &1011476676
 GameObject:
   m_ObjectHideFlags: 0
@@ -461,7 +456,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1382555344382614447, guid: dadcb306cccd5bc488a45efbe2a6bac8, type: 3}
       propertyPath: m_Name
-      value: SimulationPanel
+      value: WaveSimUI
       objectReference: {fileID: 0}
     - target: {fileID: 1673067977497507028, guid: dadcb306cccd5bc488a45efbe2a6bac8, type: 3}
       propertyPath: m_AnchorMax.x
@@ -681,7 +676,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1382555344382614447, guid: 450ed4904a35c1c42aabdf4d83388e35, type: 3}
       propertyPath: m_Name
-      value: DisplaylPanel
+      value: WaveDisplayUI
       objectReference: {fileID: 0}
     - target: {fileID: 2294607643598419762, guid: 450ed4904a35c1c42aabdf4d83388e35, type: 3}
       propertyPath: m_AnchorMax.x

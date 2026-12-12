@@ -1,0 +1,193 @@
+// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel CSApplyGratingToExpect
+#pragma kernel CSGetHuygensMap
+
+// Not sure exactly how good this is but it seems to work for what I'm doing
+// Hash lets me use threads with sequential starting seeds.
+static const float PI    = 3.14159265f;
+static const float TwoPI = 6.28318531f;
+
+uint pcg_hash(uint input)
+{
+    uint state = input * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+// Random from zero to max
+float RandomRange(float rangeMax, uint next)
+{
+    float div;
+    uint hsh;
+    hsh = pcg_hash(next) & 0x7FFFFF;
+    div = 0x7FFFFF;
+    return rangeMax * ((float)hsh / div);
+}
+
+float RandomSourcePosition(int numGaps, float gapPitch, float gapWidth, uint rnd)
+{
+    float GapOffset;
+    float GapInnerPosition;
+    float halfGap = gapWidth / 2.0;
+    uint nGap;
+
+    GapInnerPosition =  RandomRange(gapWidth, rnd++) - halfGap;
+    if (numGaps <= 1)
+        return GapInnerPosition;
+    nGap = pcg_hash(rnd++);
+    nGap = nGap % numGaps;
+    GapOffset = ((int)nGap - (numGaps - 1.0f) / 2.0f);
+    GapOffset *= gapPitch;
+    return GapOffset + GapInnerPosition;
+}
+
+// Phase vector with two double accumulators to help prevent loss of accuracy adding lots of small float vectors to a possibly big number
+struct RWComplex
+{ 
+    double re;
+    double im;
+};
+
+// Take a list of aperture definfitions and convolve with 2x1d probability distributions to form a texture
+StructuredBuffer<float> expectX;
+StructuredBuffer<float> expectY;
+// Source information for the screen
+// For each possible screen displacement (in pixels) give the wavelenght delta from 0,0 and amplitude
+StructuredBuffer<float2> phaseAmpPixelMap;
+
+// Image quadrant pixel dimentions/stride (Half+1)
+uint pixelsWide;
+uint pixelsHigh;
+// Output buffer row stride
+int outputRowLen;
+
+// Phase/Amplitude Data column and row size
+int pixelPhaseColumns;
+int pixelPhaseRows;
+
+// Grating parameters
+int gratingRows;
+int gratingColumns;
+float gratingRowPitchPx;
+float gratingColPitchPx;
+float apertureWidthPx;
+float apertureHeightPx;
+float centreOffsetPxX;
+
+float2 LerpWavelengthAmp(float posX, float posY)
+{
+    uint xIdx = 0;
+    uint yIdx = 0;
+    float2 LookupA;
+    float2 LookupB;
+    float2 LookupResult = (float2)0;
+    float frac;
+    posX = abs(posX);
+    posY = abs(posY);
+    xIdx = (uint)trunc(posX);
+    yIdx = (uint)trunc(posY) * pixelPhaseColumns;
+
+    if ((xIdx < (uint)pixelPhaseColumns) && (yIdx < (uint)pixelPhaseRows))
+    {
+        frac = posX - xIdx;
+        LookupA = lerp(phaseAmpPixelMap[xIdx + yIdx], phaseAmpPixelMap[xIdx + yIdx + 1], frac);
+        yIdx += pixelPhaseColumns;
+        LookupB = lerp(phaseAmpPixelMap[xIdx + yIdx], phaseAmpPixelMap[xIdx + yIdx + 1], frac);
+
+        frac = posY - trunc(posY);
+        LookupResult = lerp(LookupA, LookupB, frac);
+    }
+    return LookupResult;
+}
+
+
+RWStructuredBuffer<float> gratedPixels;
+RWStructuredBuffer<RWComplex> pixelPhasorsOut;
+
+
+float LerpPixelIntensity(float posX, float posY)
+{
+    uint xIdx = 0;
+    uint yIdx = 0;
+    float xLookup = 0;
+    float yLookup = 0;
+    float frac;
+    posX = abs(posX);
+    posY = abs(posY);
+    xIdx = (uint)trunc(posX);
+    yIdx = (uint)trunc(posY);
+    if ((xIdx < pixelsWide) && (yIdx < pixelsHigh))
+    {
+        frac = posX - xIdx;
+        xLookup = lerp(expectX[xIdx], expectX[xIdx+1],frac);
+        
+        frac = posY - yIdx;
+        yLookup = lerp(expectY[yIdx], expectY[yIdx + 1], frac);
+    }
+    return xLookup * yLookup;
+}
+
+RWComplex test(uint xBase, uint yBase, uint seed)
+{
+    int xPix, yPix, pixAddr, loop;
+    float xDelta, yDelta, phiDelta;
+    float xFrac, yFrac;
+    float2 phaseVec;
+    float2 LookupA;
+    float2 LookupB;
+
+    RWComplex result;
+    result.re = 0.0;
+    result.im = 0.0;
+    for (loop = 0; loop < 20000; loop++)
+    {
+        xDelta = abs(xBase + RandomSourcePosition(gratingColumns, gratingColPitchPx, apertureWidthPx,  seed++));
+        yDelta = abs(yBase + RandomSourcePosition(gratingRows, gratingRowPitchPx, apertureHeightPx,  seed++));
+        xPix = (int)xDelta;
+        yPix = (int)yDelta;
+        xFrac = xDelta - xPix;
+        yFrac = yDelta - yPix;
+        pixAddr = (yPix * pixelPhaseColumns) + (xPix);
+        LookupA = lerp(phaseAmpPixelMap[pixAddr], phaseAmpPixelMap[pixAddr + 1], xFrac);
+        pixAddr += pixelPhaseColumns;
+        LookupB = lerp(phaseAmpPixelMap[pixAddr], phaseAmpPixelMap[pixAddr + 1], xFrac);
+        LookupA = lerp(LookupA, LookupB, yFrac);
+        phiDelta = (LookupA.x - trunc(LookupA.x)) * TwoPI;
+        phaseVec.x = sin(phiDelta) * LookupA.y;
+        phaseVec.y = cos(phiDelta) * LookupA.y;
+        result.re += phaseVec.x;
+        result.im += phaseVec.y;
+    }
+    return result;
+}
+
+float applyGratingToPoint(uint xPix, uint yPix, uint seed)
+{
+    float xDelta, yDelta;
+    float result = 0.0;
+    float resultx, resulty;
+    float baseX = (float)xPix;
+    float baseY = (float)yPix;
+    if ((xPix >= pixelsWide) || (yPix >= pixelsHigh))
+        return 0.0;
+    int i = 0;
+    while (i++ < 10000)
+    {
+        xDelta = RandomSourcePosition(gratingColumns, gratingColPitchPx, apertureWidthPx,  seed++);
+        yDelta = RandomSourcePosition(gratingRows, gratingRowPitchPx, apertureHeightPx, seed++);
+        result += LerpPixelIntensity(baseX + xDelta, baseY + yDelta);
+    }
+    return result;
+}
+
+[numthreads(8,8,1)]
+void CSGetHuygensMap(uint3 id : SV_DispatchThreadID)
+{
+	pixelPhasorsOut[id.x + (id.y * outputRowLen)] = test(id.x, id.y, id.x * 1000 + id.y);
+}
+
+[numthreads(8, 8, 1)]
+void CSApplyGratingToExpect(uint3 id : SV_DispatchThreadID)
+{
+    gratedPixels[id.x + (id.y * outputRowLen)] = applyGratingToPoint(id.x,id.y, id.x*1000+id.y);
+}

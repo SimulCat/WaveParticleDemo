@@ -69,9 +69,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints:
     - _SamplesPerSlit: 16
-    - _SlitCount: 2
+    - _SlitCount: 5
     m_Floats:
-    - _BeamWidth: 50.4
+    - _BeamWidth: 265.97522
     - _Brightness: 3.534577
     - _BumpScale: 1
     - _Cutoff: 0.5
@@ -82,10 +82,11 @@ Material:
     - _GlossMapScale: 1
     - _Glossiness: 0.5
     - _GlossyReflections: 1
+    - _GratingDistance: 0
     - _GratingOffset: 0
     - _Lambda: 0
     - _LambdaPx: 30
-    - _MapMaxI: 511
+    - _MapMaxI: 255
     - _MapMaxP: 49.999996
     - _Metallic: 0
     - _Mode: 0
@@ -93,24 +94,25 @@ Material:
     - _OcclusionStrength: 1
     - _OutputRaw: 1
     - _Parallax: 0.02
-    - _ParticleP: 30
+    - _ParticleP: 30.494183
     - _Phase: 0
     - _SamplesPerSlit: 7.2
     - _Scale: 2
     - _ShowBeam: 0.2
     - _SlitCount: 2
-    - _SlitPitch: 40
+    - _SlitPitch: 62.377018
     - _SlitPitchPx: 364.22433
     - _SlitWidePx: 5
-    - _SlitWidth: 8.000001
+    - _SlitWidth: 12.667042
     - _SmoothnessTextureChannel: 0
     - _SourceResolution: 0.5
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _UVSec: 0
+    - _Visibility: 0.20746765
     - _ZWrite: 1
     m_Colors:
-    - _Color: {r: 0.075791135, g: 1, b: 0, a: 1}
+    - _Color: {r: 0.6164739, g: 1, b: 0, a: 1}
     - _ColorFlow: {r: 0.38431373, g: 1, b: 0.54509807, a: 1}
     - _ColorNeg: {r: 0, g: 0.12161077, b: 0.3301887, a: 1}
     - _ColorVel: {r: 1, g: 0.44313726, b: 0, a: 1}
